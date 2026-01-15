@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Market Arbitrage Finder | Real-Time Data</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 14px 32px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .scan-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .scan-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .scan-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .clear-btn {
+            background: #f5f5f5;
+            color: #666;
+        }
+
+        .clear-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: #f0f4ff;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            font-weight: 500;
+            color: #667eea;
+            border-left: 4px solid #667eea;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .stat-value {
+            font-size: 2.2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.95;
+        }
+
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .filter-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #666;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .filter-group select, .filter-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .arbitrage-list {
+            display: grid;
+            gap: 20px;
+        }
+
+        .arb-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 25px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .arb-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .arb-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .arb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .arb-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .arb-badges {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .arb-profit {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 10px 22px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 1.15em;
+            box-shadow: 0 4px 15px rgba(17, 153, 142, 0.3);
+        }
+
+        .confidence-badge {
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .arb-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .market-box {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 18px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            position: relative;
+        }
+
+        .market-name {
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 12px;
+            font-size: 1.1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .platform-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+        }
+
+        .market-action {
+            color: #333;
+            font-size: 0.95em;
+            margin: 8px 0;
+            padding-left: 15px;
+            position: relative;
+        }
+
+        .market-action::before {
+            content: '→';
+            position: absolute;
+            left: 0;
+            color: #11998e;
+            font-weight: bold;
+        }
+
+        .market-price {
+            font-weight: 700;
+            color: #11998e;
+            font-size: 1.1em;
+        }
+
+        .arb-meta {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .meta-label {
+            color: #666;
+        }
+
+        .meta-value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .arb-links {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .market-link {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 0.9em;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .market-link:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .no-arb {
+            text-align: center;
+            padding: 80px 20px;
+            color: #999;
+            font-size: 1.3em;
+        }
+
+        .no-arb-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+        }
+
+        .spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #ffe0e0;
+            color: #d32f2f;
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 5px solid #d32f2f;
+            font-weight: 500;
+        }
+
+        .powered-by {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 2px solid #f0f0f0;
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+            
+            .container {
+                padding: 25px;
+            }
+            
+            .arb-details {
+                grid-template-columns: 1fr;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Multi-Market Arbitrage Finder</h1>
+            <p class="subtitle">Real-time arbitrage scanner across Polymarket, Kalshi, Manifold & PredictIt</p>
+        </div>
+
+        <div class="controls">
+            <button class="scan-btn" onclick="scanAllMarkets()" id="scanBtn">
+                🔍 Scan All Markets
+            </button>
+            <button class="clear-btn" onclick="clearResults()">
+                🗑️ Clear Results
+            </button>
+        </div>
+
+        <div class="filters" id="filters" style="display: none;">
+            <div class="filter-group">
+                <label>Minimum Profit %</label>
+                <input type="number" id="minProfit" value="1" min="0" max="50" step="0.5">
+            </div>
+            <div class="filter-group">
+                <label>Match Confidence</label>
+                <select id="minConfidence">
+                    <option value="0.6">60%+</option>
+                    <option value="0.7" selected>70%+</option>
+                    <option value="0.8">80%+</option>
+                    <option value="0.9">90%+</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Platform Comparison</label>
+                <select id="platformFilter">
+                    <option value="all">All Combinations</option>
+                    <option value="poly-kalshi">Polymarket vs Kalshi</option>
+                    <option value="poly-manifold">Polymarket vs Manifold</option>
+                    <option value="poly-predictit">Polymarket vs PredictIt</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="status" class="status" style="display: none;"></div>
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-value" id="polyCount">0</div>
+                <div class="stat-label">Polymarket</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="kalshiCount">0</div>
+                <div class="stat-label">Kalshi</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="manifoldCount">0</div>
+                <div class="stat-label">Manifold</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="predictitCount">0</div>
+                <div class="stat-label">PredictIt</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="arbCount">0</div>
+                <div class="stat-label">Opportunities</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="maxProfit">0%</div>
+                <div class="stat-label">Max ROI</div>
+            </div>
+        </div>
+
+        <div id="results" class="arbitrage-list"></div>
+
+        <div class="powered-by">
+            Powered by real-time API data • Updated January 2026 • <a href="#" style="color: #667eea;">Documentation</a>
+        </div>
+    </div>
+
+    <script>
+        // ============= API CONFIGURATION =============
+        const APIs = {
+            polymarket: 'https://gamma-api.polymarket.com/markets',
+            kalshi: 'https://api.elections.kalshi.com/trade-api/v2/markets',
+            manifold: 'https://api.manifold.markets/v0/markets',
+            predictit: 'https://www.predictit.org/api/marketdata/all'
+        };
+
+        // ============= UTILITY FUNCTIONS =============
+        
+        function levenshteinDistance(str1, str2) {
+            const track = Array(str2.length + 1).fill(null).map(() =>
+                Array(str1.length + 1).fill(null));
+            for (let i = 0; i <= str1.length; i++) track[0][i] = i;
+            for (let j = 0; j <= str2.length; j++) track[j][0] = j;
+            for (let j = 1; j <= str2.length; j++) {
+                for (let i = 1; i <= str1.length; i++) {
+                    const indicator = str1[i - 1] === str2[j - 1] ? 0 : 1;
+                    track[j][i] = Math.min(
+                        track[j][i - 1] + 1,
+                        track[j - 1][i] + 1,
+                        track[j - 1][i - 1] + indicator
+                    );
+                }
+            }
+            return track[str2.length][str1.length];
+        }
+
+        function stringSimilarity(str1, str2) {
+            const longer = str1.length > str2.length ? str1 : str2;
+            const shorter = str1.length > str2.length ? str2 : str1;
+            if (longer.length === 0) return 1.0;
+            return (longer.length - levenshteinDistance(longer, shorter)) / longer.length;
+        }
+
+        // ============= API FETCHING =============
+        
+        async function fetchPolymarket() {
+            try {
+                const response = await fetch(`${APIs.polymarket}?active=true&closed=false&limit=300`);
+                const data = await response.json();
+                
+                return data
+                    .filter(m => m.outcomePrices && m.outcomePrices.length === 2 && m.active)
+                    .map(m => ({
+                        title: m.question || 'Unknown',
+                        yes: parseFloat(m.outcomePrices[0]),
+                        no: parseFloat(m.outcomePrices[1]),
+                        url: `https://polymarket.com/event/${m.slug}`,
+                        platform: 'Polymarket',
+                        volume: m.volume || 0
+                    }))
+                    .filter(m => m.yes > 0.01 && m.no > 0.01 && m.yes < 0.99 && m.no < 0.99);
+            } catch (error) {
+                console.error('Polymarket error:', error);
+                return [];
+            }
+        }
+
+        async function fetchKalshi() {
+            try {
+                const response = await fetch(`${APIs.kalshi}?limit=200&status=open`);
+                const data = await response.json();
+                
+                return data.markets
+                    .filter(m => m.yes_ask && m.no_ask)
+                    .map(m => ({
+                        title: m.title || 'Unknown',
+                        yes: m.yes_ask / 100,
+                        no: m.no_ask / 100,
+                        url: `https://kalshi.com/markets/${m.ticker}`,
+                        platform: 'Kalshi',
+                        volume: m.volume || 0
+                    }))
+                    .filter(m => m.yes > 0.01 && m.no > 0.01);
+            } catch (error) {
+                console.error('Kalshi error:', error);
+                return [];
+            }
+        }
+
+        async function fetchManifold() {
+            try {
+                const response = await fetch(`${APIs.manifold}?limit=500`);
+                const data = await response.json();
+                
+                return data
+                    .filter(m => m.outcomeType === 'BINARY' && !m.isResolved && m.probability)
+                    .map(m => ({
+                        title: m.question || 'Unknown',
+                        yes: m.probability,
+                        no: 1 - m.probability,
+                        url: m.url,
+                        platform: 'Manifold',
+                        volume: m.volume || 0
+                    }))
+                    .filter(m => m.yes > 0.01 && m.no > 0.01 && m.yes < 0.99 && m.no < 0.99);
+            } catch (error) {
+                console.error('Manifold error:', error);
+                return [];
+            }
+        }
+
+        async function fetchPredictIt() {
+            try {
+                const response = await fetch(APIs.predictit);
+                const data = await response.json();
+                
+                const markets = [];
+                for (const market of data.markets || []) {
+                    if (market.contracts && market.contracts.length === 2) {
+                        const yesContract = market.contracts.find(c => c.name.toLowerCase().includes('yes'));
+                        const noContract = market.contracts.find(c => c.name.toLowerCase().includes('no'));
+                        
+                        if (yesContract && noContract && yesContract.bestBuyYesCost && noContract.bestBuyNoCost) {
+                            markets.push({
+                                title: market.name,
+                                yes: yesContract.bestBuyYesCost,
+                                no: noContract.bestBuyNoCost,
+                                url: market.url,
+                                platform: 'PredictIt',
+                                volume: 0
+                            });
+                        }
+                    }
+                }
+                return markets.filter(m => m.yes > 0.01 && m.no > 0.01);
+            } catch (error) {
+                console.error('PredictIt error:', error);
+                return [];
+            }
+        }
+
+        // ============= ARBITRAGE CALCULATION =============
+        
+        function findArbitrage(polyMarkets, otherMarkets, platformName) {
+            const opportunities = [];
+            const minConfidence = parseFloat(document.getElementById('minConfidence')?.value || 0.7);
+            const FEE_BUFFER = 0.96; // 4% buffer for fees
+            
+            for (const poly of polyMarkets) {
+                for (const other of otherMarkets) {
+                    const similarity = stringSimilarity(
+                        poly.title.toLowerCase(),
+                        other.title.toLowerCase()
+                    );
+                    
+                    if (similarity > minConfidence) {
+                        const cost1 = poly.yes + other.no;
+                        const cost2 = poly.no + other.yes;
+                        
+                        if (cost1 < FEE_BUFFER) {
+                            opportunities.push({
+                                title: poly.title,
+                                similarity: similarity,
+                                profit: ((1.0 - cost1) * 100),
+                                cost: cost1,
+                                strategy: {
+                                    market1: { name: 'Polymarket', action: 'Buy YES', price: poly.yes, url: poly.url },
+                                    market2: { name: platformName, action: 'Buy NO', price: other.no, url: other.url }
+                                }
+                            });
+                        }
+                        
+                        if (cost2 < FEE_BUFFER) {
+                            opportunities.push({
+                                title: poly.title,
+                                similarity: similarity,
+                                profit: ((1.0 - cost2) * 100),
+                                cost: cost2,
+                                strategy: {
+                                    market1: { name: 'Polymarket', action: 'Buy NO', price: poly.no, url: poly.url },
+                                    market2: { name: platformName, action: 'Buy YES', price: other.yes, url: other.url }
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+            
+            return opportunities.filter(o => o.profit >= parseFloat(document.getElementById('minProfit')?.value || 1));
+        }
+
+        // ============= UI FUNCTIONS =============
+        
+        function showStatus(message) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.style.display = 'block';
+        }
+
+        function hideStatus() {
+            document.getElementById('status').style.display = 'none';
+        }
+
+        function showError(message) {
+            const error = document.getElementById('error');
+            error.textContent = '⚠️ ' + message;
+            error.style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+
+        function updateStats(polyCnt, kalshiCnt, manifoldCnt, predictitCnt, arbCnt, maxProfit) {
+            document.getElementById('polyCount').textContent = polyCnt;
+            document.getElementById('kalshiCount').textContent = kalshiCnt;
+            document.getElementById('manifoldCount').textContent = manifoldCnt;
+            document.getElementById('predictitCount').textContent = predictitCnt;
+            document.getElementById('arbCount').textContent = arbCnt;
+            document.getElementById('maxProfit').textContent = maxProfit.toFixed(2) + '%';
+            document.getElementById('stats').style.display = 'grid';
+            document.getElementById('filters').style.display = 'flex';
+        }
+
+        function displayArbitrage(opportunities) {
+            const results = document.getElementById('results');
+            
+            if (opportunities.length === 0) {
+                results.innerHTML = `
+                    <div class="no-arb">
+                        <div class="no-arb-icon">📊</div>
+                        <div>No arbitrage opportunities found matching your criteria.</div>
+                        <div style="font-size: 0.9em; margin-top: 15px; color: #aaa;">
+                            Try lowering the minimum profit or match confidence filters.
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            results.innerHTML = opportunities.map(arb => `
+                <div class="arb-card">
+                    <div class="arb-header">
+                        <div class="arb-title">${arb.title}</div>
+                        <div class="arb-badges">
+                            <div class="arb-profit">+${arb.profit.toFixed(2)}% ROI</div>
+                            <div class="confidence-badge">${(arb.similarity * 100).toFixed(0)}% match</div>
+                        </div>
+                    </div>
+                    
+                    <div class="arb-details">
+                        <div class="market-box">
+                            <div class="market-name">
+                                <span class="platform-icon"></span>
+                                ${arb.strategy.market1.name}
+                            </div>
+                            <div class="market-action">
+                                <strong>${arb.strategy.market1.action}</strong>
+                            </div>
+                            <div class="market-action">
+                                Price: <span class="market-price">$${arb.strategy.market1.price.toFixed(3)}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="market-box">
+                            <div class="market-name">
+                                <span class="platform-icon"></span>
+                                ${arb.strategy.market2.name}
+                            </div>
+                            <div class="market-action">
+                                <strong>${arb.strategy.market2.action}</strong>
+                            </div>
+                            <div class="market-action">
+                                Price: <span class="market-price">$${arb.strategy.market2.price.toFixed(3)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="arb-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Total Cost:</span>
+                            <span class="meta-value">$${arb.cost.toFixed(3)}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Expected Payout:</span>
+                            <span class="meta-value">$1.000</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Net Profit:</span>
+                            <span class="meta-value" style="color: #11998e;">$${(1 - arb.cost).toFixed(3)}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="arb-links">
+                        <a href="${arb.strategy.market1.url}" target="_blank" class="market-link">
+                            📊 Open ${arb.strategy.market1.name} →
+                        </a>
+                        <a href="${arb.strategy.market2.url}" target="_blank" class="market-link">
+                            📊 Open ${arb.strategy.market2.name} →
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('stats').style.display = 'none';
+            document.getElementById('filters').style.display = 'none';
+            hideStatus();
+            hideError();
+        }
+
+        // ============= MAIN SCAN FUNCTION =============
+        
+        async function scanAllMarkets() {
+            const btn = document.getElementById('scanBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Scanning Markets...';
+            
+            clearResults();
+            hideError();
+            showStatus('🔄 Fetching data from all prediction markets...');
+            
+            try {
+                showStatus('📡 Connecting to Polymarket...');
+                const polyMarkets = await fetchPolymarket();
+                
+                showStatus('📡 Connecting to Kalshi...');
+                const kalshiMarkets = await fetchKalshi();
+                
+                showStatus('📡 Connecting to Manifold...');
+                const manifoldMarkets = await fetchManifold();
+                
+                showStatus('📡 Connecting to PredictIt...');
+                const predictitMarkets = await fetchPredictIt();
+                
+                showStatus('🧮 Calculating arbitrage opportunities...');
+                
+                const allOpportunities = [
+                    ...findArbitrage(polyMarkets, kalshiMarkets, 'Kalshi'),
+                    ...findArbitrage(polyMarkets, manifoldMarkets, 'Manifold'),
+                    ...findArbitrage(polyMarkets, predictitMarkets, 'PredictIt')
+                ].sort((a, b) => b.profit - a.profit);
+                
+                const maxProfit = allOpportunities.length > 0 ? allOpportunities[0].profit : 0;
+                updateStats(
+                    polyMarkets.length,
+                    kalshiMarkets.length,
+                    manifoldMarkets.length,
+                    predictitMarkets.length,
+                    allOpportunities.length,
+                    maxProfit
+                );
+                
+                displayArbitrage(allOpportunities);
+                hideStatus();
+                
+            } catch (error) {
+                console.error('Scan error:', error);
+                showError('Failed to scan markets. Please check your connection and try again.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔍 Scan All Markets';
+            }
+        }
+
+        // Add filter listeners
+        document.getElementById('minProfit')?.addEventListener('change', () => {
+            if (document.getElementById('stats').style.display !== 'none') {
+                scanAllMarkets();
+            }
+        });
+
+        document.getElementById('minConfidence')?.addEventListener('change', () => {
+            if (document.getElementById('stats').style.display !== 'none') {
+                scanAllMarkets();
+            }
+        });
+
+        // Auto-scan on page load
+        window.addEventListener('load', () => {
+            setTimeout(scanAllMarkets, 800);
+        });
+    </script>
+</body>
+</html>
